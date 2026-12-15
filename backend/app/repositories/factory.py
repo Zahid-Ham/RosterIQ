@@ -1,0 +1,29 @@
+"""Repository factory and FastAPI dependency provider."""
+
+from __future__ import annotations
+
+from functools import lru_cache
+
+from app.core.config import Settings, get_settings
+from app.repositories.base import BaseRepository
+from app.repositories.firestore import FirestoreRepository
+from app.repositories.in_memory import InMemoryRepository
+
+
+def create_repository(settings: Settings) -> BaseRepository:
+    """Instantiate the configured repository backend."""
+    if settings.repository_backend == "in_memory":
+        return InMemoryRepository()
+    if settings.repository_backend == "firestore":
+        return FirestoreRepository(settings)
+    raise ValueError(f"Unsupported repository backend: {settings.repository_backend}")
+
+
+@lru_cache
+def _cached_repository() -> BaseRepository:
+    return create_repository(get_settings())
+
+
+def get_repository() -> BaseRepository:
+    """FastAPI dependency returning the active repository instance."""
+    return _cached_repository()

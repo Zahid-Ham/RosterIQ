@@ -1,0 +1,128 @@
+/* RosterIQ theme-aware Driver.js overrides */
+.driver-popover.rosteriq-tour-popover {
+  background-color: var(--bg-surface, #ffffff);
+  color: var(--text-primary, #17212b);
+  border: 1px solid var(--border-subtle, #e0e4e8);
+  border-radius: 10px;
+  box-shadow: 0 12px 32px rgba(23, 33, 43, 0.14);
+  max-width: min(360px, calc(100vw - 24px));
+  padding: 16px;
+  font-family: inherit;
+}
+
+.driver-popover.rosteriq-tour-popover .driver-popover-title {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--text-primary, #17212b);
+  padding-right: 24px;
+}
+
+.driver-popover.rosteriq-tour-popover .driver-popover-description {
+  margin-top: 6px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-secondary, #667085);
+}
+
+.driver-popover.rosteriq-tour-popover .driver-popover-progress-text {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--text-muted, #8792a2);
+}
+
+.driver-popover.rosteriq-tour-popover .driver-popover-footer {
+  margin-top: 14px;
+  gap: 8px;
+}
+
+.driver-popover.rosteriq-tour-popover .driver-popover-next-btn,
+.driver-popover.rosteriq-tour-popover .driver-popover-done-btn {
+  background-color: #173f35;
+  color: #ffffff;
+  border: 1px solid #173f35;
+  border-radius: 6px;
+  padding: 6px 12px;
+  font-size: 12.5px;
+  font-weight: 500;
+  text-shadow: none;
+}
+
+.driver-popover.rosteriq-tour-popover .driver-popover-next-btn:hover,
+.driver-popover.rosteriq-tour-popover .driver-popover-done-btn:hover {
+  background-color: #287a60;
+  border-color: #287a60;
+}
+
+.driver-popover.rosteriq-tour-popover .driver-popover-next-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.driver-popover.rosteriq-tour-popover .driver-popover-prev-btn {
+  background-color: var(--bg-surface, #ffffff);
+  color: var(--text-primary, #17212b);
+  border: 1px solid var(--border-strong, #cbd2d9);
+  border-radius: 6px;
+  padding: 6px 10px;
+  font-size: 12.5px;
+  font-weight: 500;
+  text-shadow: none;
+}
+
+.driver-popover.rosteriq-tour-popover .driver-popover-prev-btn:hover {
+  background-color: var(--bg-surface-muted, #f2f4f7);
+}
+
+.driver-popover.rosteriq-tour-popover .driver-popover-close-btn {
+  color: var(--text-secondary, #667085);
+}
+
+.driver-popover.rosteriq-tour-popover .driver-popover-close-btn:hover {
+  color: var(--text-primary, #17212b);
+}
+
+.driver-popover.rosteriq-tour-popover .driver-popover-arrow-side-left.driver-popover-arrow {
+  border-left-color: var(--bg-surface, #ffffff);
+}
+.driver-popover.rosteriq-tour-popover .driver-popover-arrow-side-right.driver-popover-arrow {
+  border-right-color: var(--bg-surface, #ffffff);
+}
+.driver-popover.rosteriq-tour-popover .driver-popover-arrow-side-top.driver-popover-arrow {
+  border-top-color: var(--bg-surface, #ffffff);
+}
+.driver-popover.rosteriq-tour-popover .driver-popover-arrow-side-bottom.driver-popover-arrow {
+  border-bottom-color: var(--bg-surface, #ffffff);
+}
+
+.rosteriq-tour-action-hint {
+  margin-top: 8px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background-color: var(--brand-soft, #e6f2ed);
+  color: var(--brand-primary, #173f35);
+  font-size: 11.5px;
+  font-weight: 500;
+}
+
+.rosteriq-tour-skip-step-btn {
+  background: transparent;
+  border: none;
+  color: var(--text-secondary, #667085);
+  font-size: 12px;
+  text-decoration: underline;
+  cursor: pointer;
+  padding: 4px 6px;
+}
+
+.rosteriq-tour-skip-step-btn:hover {
+  color: var(--text-primary, #17212b);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .driver-popover.rosteriq-tour-popover,
+  .driver-overlay {
+    transition: none !important;
+    animation: none !important;
+  }
+}

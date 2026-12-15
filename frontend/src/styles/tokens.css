@@ -1,0 +1,86 @@
+:root,
+[data-theme='light'] {
+  color-scheme: light;
+
+  /* Neutrals */
+  --color-bg: #f6f7f9;
+  --color-surface: #ffffff;
+  --color-surface-muted: #f2f4f6;
+  --color-border: #e0e4e8;
+  --color-border-strong: #cdd3da;
+
+  /* Typography */
+  --color-text: #17212b;
+  --color-text-secondary: #667085;
+  --color-text-muted: #8a94a6;
+
+  /* Brand accent — deep forest green matching reference */
+  --color-accent: #173f35;
+  --color-accent-hover: #12322a;
+  --color-accent-secondary: #287a60;
+  --color-accent-soft: #e6f2ed;
+  --color-accent-text: #ffffff;
+
+  /* Semantic statuses */
+  --color-success: #16803d;
+  --color-success-bg: #e7f6ec;
+  --color-success-border: #b7e3c5;
+
+  --color-warning: #b7791f;
+  --color-warning-bg: #fef6e4;
+  --color-warning-border: #f0d79c;
+
+  --color-danger: #c93636;
+  --color-danger-bg: #fdecec;
+  --color-danger-border: #f2bcbc;
+
+  /* Focus ring */
+  --color-focus: #287a60;
+
+  /* Layout */
+  --sidebar-width: 244px;
+  --header-height: 60px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 10px;
+
+  /* Subtle elevation */
+  --shadow-xs: 0 1px 2px rgba(23, 33, 43, 0.04);
+  --shadow-sm: 0 1px 3px rgba(23, 33, 43, 0.06);
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+
+  --color-bg: #101614;
+  --color-surface: #17201d;
+  --color-surface-muted: #1e2925;
+  --color-border: #2a3631;
+  --color-border-strong: #394842;
+
+  --color-text: #ecf0ee;
+  --color-text-secondary: #aeb8b3;
+  --color-text-muted: #7f8c86;
+
+  --color-accent: #2d9c8a;
+  --color-accent-hover: #3bb09c;
+  --color-accent-secondary: #43b59f;
+  --color-accent-soft: #15342e;
+  --color-accent-text: #0b1412;
+
+  --color-success: #5fd38d;
+  --color-success-bg: #132a1d;
+  --color-success-border: #26533a;
+
+  --color-warning: #f0b958;
+  --color-warning-bg: #2e2412;
+  --color-warning-border: #5c4620;
+
+  --color-danger: #f08080;
+  --color-danger-bg: #321616;
+  --color-danger-border: #632b2b;
+
+  --color-focus: #40b8a4;
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.25);
+  --shadow-sm: 0 2px 6px rgba(0, 0, 0, 0.35);
+}
