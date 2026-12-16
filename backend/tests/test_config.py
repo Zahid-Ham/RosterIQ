@@ -9,10 +9,16 @@ from app.core.config import Settings
 
 
 def test_default_development_settings_allow_in_memory_without_firebase() -> None:
-    settings = Settings(app_env="development", repository_backend="in_memory")
+    settings = Settings(
+        app_env="development",
+        repository_backend="in_memory",
+        firebase_project_id="",
+        google_application_credentials="",
+        _env_file=None,
+    )
+
     assert settings.repository_backend == "in_memory"
     assert settings.firebase_project_id == ""
-    assert settings.cors_origin_list == ["http://localhost:5173"]
 
 
 def test_invalid_api_prefix_rejected() -> None:

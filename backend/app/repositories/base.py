@@ -13,32 +13,94 @@ class BaseRepository(ABC):
     is_persistent: bool
 
     @abstractmethod
-    def get(self, collection: str, doc_id: str, workspace_id: str) -> dict[str, Any] | None:
+    def get(
+        self,
+        collection: str,
+        doc_id: str,
+        workspace_id: str,
+    ) -> dict[str, Any] | None:
         """Fetch a single document within a workspace by ID."""
 
     @abstractmethod
-    def list(self, collection: str, workspace_id: str) -> list[dict[str, Any]]:
+    def list(
+        self,
+        collection: str,
+        workspace_id: str,
+    ) -> list[dict[str, Any]]:
         """List all documents in a collection for a given workspace."""
 
     @abstractmethod
     def upsert(
-        self, collection: str, doc_id: str, workspace_id: str, data: dict[str, Any]
+        self,
+        collection: str,
+        doc_id: str,
+        workspace_id: str,
+        data: dict[str, Any],
     ) -> dict[str, Any]:
         """Create or replace a document within a workspace."""
 
     @abstractmethod
     def batch_upsert(
-        self, collection: str, workspace_id: str, items: list[tuple[str, dict[str, Any]]]
+        self,
+        collection: str,
+        workspace_id: str,
+        items: list[tuple[str, dict[str, Any]]],
     ) -> None:
         """Create or replace multiple documents within a workspace."""
 
     @abstractmethod
-    def delete(self, collection: str, doc_id: str, workspace_id: str) -> bool:
+    def delete(
+        self,
+        collection: str,
+        doc_id: str,
+        workspace_id: str,
+    ) -> bool:
         """Delete a document within a workspace. Returns True if removed."""
 
     @abstractmethod
-    def clear_workspace(self, workspace_id: str) -> None:
+    def clear_workspace(
+        self,
+        workspace_id: str,
+    ) -> None:
         """Remove all documents belonging to a single workspace."""
+
+    def list_matching(
+        self,
+        collection: str,
+        workspace_id: str,
+        filters: dict[str, Any] | None = None,
+    ) -> list[dict[str, Any]]:
+        """Return all records matching scalar equality filters.
+
+        Provides a backward-compatible implementation for repositories
+        without native server-side filtering.
+
+        Persistent repositories can override this method to perform
+        filtering directly at the database level.
+        """
+
+        active_filters = {
+            key: value
+            for key, value in (filters or {}).items()
+            if value is not None
+        }
+
+        documents = self.list(
+            collection,
+            workspace_id,
+        )
+
+        if not active_filters:
+            return documents
+
+        return [
+            doc
+            for doc in documents
+            if all(
+                doc.get(key) == value
+                for key, value in active_filters.items()
+            )
+        ]
 
     @abstractmethod
     def query(

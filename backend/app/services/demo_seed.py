@@ -7,11 +7,22 @@ All employee names, brand names, and holidays are clearly fictional synthetic da
 from __future__ import annotations
 
 from collections import Counter
+from threading import RLock
 from typing import Any
+
+from app.core.errors import AppError
 
 from app.repositories.base import BaseRepository
 from app.schemas.domain import DatasetSummaryResponse, DemoScenarioInfo, ScenarioKey
 from app.utils.time_utils import utc_now_iso
+
+# Bounded process-local locks to prevent concurrent demo seeding.
+_SEED_LOCKS = tuple(RLock() for _ in range(64))
+
+
+def _workspace_seed_lock(workspace_id: str):
+    return _SEED_LOCKS[hash(workspace_id) % len(_SEED_LOCKS)]
+
 
 SCENARIOS: list[DemoScenarioInfo] = [
     DemoScenarioInfo(
@@ -631,51 +642,125 @@ def seed_workspace(
     force_reset: bool = False,
     workspace_type: str = "demo",
 ) -> DatasetSummaryResponse:
-    """Idempotently seed a workspace; optionally reset only that workspace first."""
-    existing_ws = repo.get("workspaces", workspace_id, workspace_id)
-    if existing_ws and not force_reset:
-        return compute_dataset_summary(repo, workspace_id)
+    """Safely initialize an isolated demo workspace."""
 
-    if force_reset:
-        repo.clear_workspace(workspace_id)
+    with _workspace_seed_lock(workspace_id):
 
-    now = utc_now_iso()
-    repo.upsert(
-        "workspaces",
-        workspace_id,
-        workspace_id,
-        {
+        existing_ws = repo.get(
+            "workspaces",
+            workspace_id,
+            workspace_id,
+        )
+
+        if existing_ws and (
+            existing_ws.get("workspaceType") == "standard"
+            or existing_ws.get("demo") is False
+        ):
+            raise AppError(
+                code="DEMO_OPERATION_NOT_ALLOWED",
+                message="Demo operations are not allowed on standard workspaces.",
+                status_code=403,
+            )
+
+        if existing_ws and not force_reset:
+
+            seed_status = existing_ws.get("seedStatus")
+
+            if seed_status == "completed":
+                return compute_dataset_summary(
+                    repo, workspace_id
+                )
+
+            if seed_status == "initializing":
+                raise AppError(
+                    code="DEMO_INITIALIZATION_INCOMPLETE",
+                    message=(
+                        "Previous initialization did not complete. "
+                        "Explicitly reset the demo workspace to recover."
+                    ),
+                    status_code=409,
+                )
+
+            # Preserve existing legacy workspaces.
+            # Do not overwrite user-modified demo data.
+            if existing_ws.get("scenario"):
+                return compute_dataset_summary(
+                    repo, workspace_id
+                )
+
+        if force_reset:
+            repo.clear_workspace(workspace_id)
+
+        now = utc_now_iso()
+
+        workspace_data = {
             "name": "RosterIQ Demo Workspace",
             "ownerId": owner_id,
             "timezone": "Asia/Kolkata",
             "workspaceType": workspace_type,
             "scenario": scenario,
             "demo": True,
-            "createdAt": now,
+            "seedStatus": "initializing",
+            "createdAt": (
+                existing_ws.get("createdAt", now)
+                if existing_ws and not force_reset
+                else now
+            ),
             "updatedAt": now,
-        },
-    )
+        }
 
-    seed = build_seed_data(workspace_id, scenario=scenario)
-    for collection, items in seed.items():
-        repo.batch_upsert(collection, workspace_id, items)
+        repo.upsert(
+            "workspaces",
+            workspace_id,
+            workspace_id,
+            workspace_data,
+        )
 
-    repo.upsert(
-        "auditEvents",
-        f"aud_seed_{scenario}",
-        workspace_id,
-        {
-            "actorId": owner_id,
-            "entityType": "workspace",
-            "entityId": workspace_id,
-            "action": "reset" if force_reset else "initialize",
-            "changedFields": {"scenario": scenario},
-            "timestamp": now,
-        },
-    )
+        seed = build_seed_data(
+            workspace_id,
+            scenario=scenario,
+        )
 
-    return compute_dataset_summary(repo, workspace_id)
+        for collection, items in seed.items():
+            if items:
+                repo.batch_upsert(
+                    collection,
+                    workspace_id,
+                    items,
+                )
 
+        repo.upsert(
+            "auditEvents",
+            f"aud_seed_{scenario}",
+            workspace_id,
+            {
+                "actorId": owner_id,
+                "entityType": "workspace",
+                "entityId": workspace_id,
+                "action": (
+                    "reset" if force_reset
+                    else "initialize"
+                ),
+                "changedFields": {
+                    "scenario": scenario
+                },
+                "timestamp": now,
+            },
+        )
+
+        workspace_data["seedStatus"] = "completed"
+        workspace_data["updatedAt"] = utc_now_iso()
+
+        repo.upsert(
+            "workspaces",
+            workspace_id,
+            workspace_id,
+            workspace_data,
+        )
+
+        return compute_dataset_summary(
+            repo, workspace_id
+        )
 
 def compute_dataset_summary(repo: BaseRepository, workspace_id: str) -> DatasetSummaryResponse:
     """Calculate live dataset statistics from actual persisted records."""

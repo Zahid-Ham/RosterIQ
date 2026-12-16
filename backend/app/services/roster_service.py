@@ -154,13 +154,60 @@ def _is_stale(repo: BaseRepository, workspace_id: str, meta: dict[str, Any]) -> 
         return True
 
 
-def _with_staleness(repo: BaseRepository, workspace_id: str, meta: dict[str, Any]) -> RosterMetadata:
-    stale = _is_stale(repo, workspace_id, meta)
+def _with_staleness(
+    repo: BaseRepository,
+    workspace_id: str,
+    meta: dict[str, Any],
+    fingerprint_cache: dict[
+        tuple[int, int], str | None
+    ] | None = None,
+) -> RosterMetadata:
+
+    if fingerprint_cache is None:
+        stale = _is_stale(
+            repo, workspace_id, meta
+        )
+    else:
+        key = (
+            int(meta["year"]),
+            int(meta["month"]),
+        )
+
+        if key not in fingerprint_cache:
+            try:
+                current_input = _load_workspace_input(
+                    repo,
+                    workspace_id,
+                    key[0],
+                    key[1],
+                )
+
+                fingerprint_cache[key] = (
+                    current_input.fingerprint
+                )
+
+            except AppError:
+                fingerprint_cache[key] = None
+
+        fingerprint = fingerprint_cache[key]
+
+        stale = (
+            fingerprint is None
+            or fingerprint != meta.get(
+                "inputFingerprint"
+            )
+        )
+
     data = dict(meta)
     data["isStale"] = stale
-    if stale and data.get("validationStatus") == "valid":
+
+    if stale and data.get(
+        "validationStatus"
+    ) == "valid":
         data["validationStatus"] = "stale"
+
     return RosterMetadata(**data)
+
 
 
 def _solve_and_validate_sync(
@@ -352,8 +399,19 @@ def list_rosters(
         page=page,
         page_size=page_size,
     )
-    return [_with_staleness(repo, workspace_id, item) for item in items], total
+    fingerprint_cache: dict[
+    tuple[int, int], str | None
+    ] = {}
 
+    return [
+    _with_staleness(
+        repo,
+        workspace_id,
+        item,
+        fingerprint_cache,
+    )
+    for item in items
+    ], total
 
 def _list_all_matching(
     repo: BaseRepository,
@@ -361,13 +419,51 @@ def _list_all_matching(
     workspace_id: str,
     filters: dict[str, Any],
 ) -> list[dict[str, Any]]:
-    """Fetch every record matching filters across pagination caps (internal use only)."""
-    docs = repo.list(collection, workspace_id)
-    out: list[dict[str, Any]] = []
-    for doc in docs:
-        if all(doc.get(k) == v for k, v in filters.items() if v is not None):
-            out.append(doc)
-    return out
+    """Retrieve all matching records without scanning unrelated revisions."""
+    return repo.list_matching(collection, workspace_id, filters)
+
+
+def _sync_revision_records(
+    repo: BaseRepository,
+    collection: str,
+    workspace_id: str,
+    roster_id: str,
+    revision: int,
+    records: list[Any],
+) -> dict[str, int]:
+    """Synchronize only changed records in the selected revision."""
+    existing = {
+        item["id"]: item
+        for item in _list_all_matching(
+            repo, collection, workspace_id,
+            {"rosterId": roster_id, "revision": revision},
+        )
+    }
+    desired = {}
+    for record in records:
+        document_id = _rev_key(roster_id, revision, record.id)
+        payload = record.model_dump()
+        payload["id"] = document_id
+        payload["workspaceId"] = workspace_id
+        desired[document_id] = payload
+
+    changed = [
+        (key, payload) for key, payload in desired.items()
+        if existing.get(key) != payload
+    ]
+    if changed:
+        repo.batch_upsert(collection, workspace_id, changed)
+
+    deleted = 0
+    for key in sorted(existing.keys() - desired.keys()):
+        if repo.delete(collection, key, workspace_id):
+            deleted += 1
+
+    return {
+        "written": len(changed),
+        "unchanged": len(desired) - len(changed),
+        "deleted": deleted,
+    }
 
 
 def revalidate_roster(
@@ -421,26 +517,36 @@ def revalidate_roster(
 
     validation, coverage = validate_roster(roster_id, rev, inp, days)
 
-    if basis == "current":
-        is_stale = inp.fingerprint != doc.get("inputFingerprint")
-        doc["validationStatus"] = "stale" if (is_stale and not validation.isValid) else (
+    if basis != "current" or doc.get("lifecycleStatus") == "published":
+        return validation
+
+    is_stale = inp.fingerprint != doc.get("inputFingerprint")
+    updated_fields = {
+        "validationStatus": "stale" if (is_stale and not validation.isValid) else (
             "valid" if validation.isValid else "invalid"
-        )
-        doc["isStale"] = is_stale
-        doc["metrics"] = validation.metrics.model_dump()
-        doc["blockingConflictCount"] = validation.blockingConflictCount
-        doc["warningConflictCount"] = validation.warningCount
-        doc["updatedAt"] = utc_now_iso()
-        repo.upsert("rosters", roster_id, workspace_id, doc)
-        repo.batch_upsert(
-            "rosterCoverage",
-            workspace_id,
-            [(_rev_key(roster_id, rev, c.id), c.model_dump()) for c in coverage],
-        )
-        repo.batch_upsert(
-            "rosterConflicts",
-            workspace_id,
-            [(_rev_key(roster_id, rev, c.id), c.model_dump()) for c in validation.conflicts],
+        ),
+        "isStale": is_stale,
+        "metrics": validation.metrics.model_dump(),
+        "blockingConflictCount": validation.blockingConflictCount,
+        "warningConflictCount": validation.warningCount,
+    }
+    metadata_changed = any(doc.get(key) != value for key, value in updated_fields.items())
+
+    coverage_changes = _sync_revision_records(
+        repo, "rosterCoverage", workspace_id, roster_id, rev, coverage
+    )
+    conflict_changes = _sync_revision_records(
+        repo, "rosterConflicts", workspace_id, roster_id, rev, validation.conflicts
+    )
+    artifacts_changed = any(
+        result["written"] or result["deleted"]
+        for result in (coverage_changes, conflict_changes)
+    )
+
+    if metadata_changed or artifacts_changed:
+        repo.upsert(
+            "rosters", roster_id, workspace_id,
+            {**doc, **updated_fields, "updatedAt": utc_now_iso()},
         )
 
     return validation

@@ -4,17 +4,30 @@ from __future__ import annotations
 
 from fastapi.testclient import TestClient
 
-from app.core.config import Settings
+from app.core.config import Settings, get_settings
 from app.main import create_app
 
 
 def _make_client() -> TestClient:
     settings = Settings(
-        APP_ENV="test",
-        REPOSITORY_BACKEND="in_memory",
-        ALLOW_DEV_AUTH_BYPASS=True,
+        app_env="test",
+        repository_backend="in_memory",
+        firebase_project_id="",
+        google_application_credentials="",
+        cors_origins="http://localhost:5173",
+        _env_file=None,
     )
-    return TestClient(create_app(settings))
+
+    app = create_app(settings)
+
+    # Ensure authentication and other dependencies use
+    # the same isolated test configuration.
+    app.dependency_overrides[get_settings] = lambda: settings
+
+    return TestClient(app)
+
+
+
 
 
 def _seed_minimal_resolution_workspace(client: TestClient, headers: dict[str, str]):

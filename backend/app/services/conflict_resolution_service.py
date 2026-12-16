@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from _pytest import freeze_support
 from datetime import date as dt_date
 from datetime import timedelta
 from typing import Any
@@ -54,7 +55,14 @@ def _load_snapshot_or_current_input(
     """Use persisted snapshot for historical revisions when available; else current workspace."""
     roster_id = roster_doc["id"]
     is_historical = revision != int(roster_doc.get("revision", 1))
-    snap_doc = repo.get("rosterSnapshots", f"{roster_id}_r{revision}", workspace_id)
+    snap_doc = None
+
+    if is_historical:
+        snap_doc = repo.get(
+        "rosterSnapshots",
+        f"{roster_id}_r{revision}",
+        workspace_id,
+        )
     if is_historical and snap_doc and isinstance(snap_doc.get("snapshot"), dict):
         snap = snap_doc["snapshot"]
         inp = build_scheduling_input(
