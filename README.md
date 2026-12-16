@@ -6,9 +6,13 @@ Built for the Datastraw Tech Internship Assessment. RosterIQ converts workforce 
 
 ## Submission links
 
-- Live application: [add deployed frontend URL]
-- Repository: [add GitHub URL]
-- Demo video: [add recording URL]
+- **Live application:** [RosterIQ on Vercel](https://roster-iq-ruby.vercel.app/)
+- **GitHub repository:** [Zahid-Ham/RosterIQ](https://github.com/Zahid-Ham/RosterIQ)
+- **Demo video:** [YouTube walkthrough](https://youtu.be/p3pqvuYVgRA)
+- **LinkedIn:** [Zahid Hamdule](https://www.linkedin.com/in/zahidhamdule/)
+- **Approach note:** [Solution approach and key decisions](#approach-note)
+
+The recorded walkthrough uses the local in-memory backend with synthetic data. The hosted application is configured separately; its availability depends on the hosting services and Firestore quota.
 
 ## Features
 
@@ -18,6 +22,22 @@ Built for the Datastraw Tech Internship Assessment. RosterIQ converts workforce 
 - Monthly roster generation with employee, pod, brand and process views.
 - Conflict center, manual edits, validation, revision tracking and publication safeguards.
 - Replayable guided product tour, light/dark themes and synthetic demo scenarios.
+
+## Approach note
+
+RosterIQ models scheduling as a constraint optimization problem rather than a sequence of manual assignments. Employees, pods, brand-process requirements, allocations, calendars and absences form the input to a monthly scheduling engine.
+
+**Solution workflow:** Configure resources → expand monthly demand and employee eligibility → solve with CP-SAT → independently validate assignments and coverage → inspect conflicts and preview edits → publish an approved revision.
+
+**Key design decisions:**
+
+- Use Google OR-Tools CP-SAT for explicit, reproducible scheduling constraints instead of relying on generative AI to produce valid assignments.
+- Model staffing per brand-process and day to support different operating calendars, single-resource brands and multi-resource requirements.
+- Separate mandatory employee constraints from preferences; expose staffing shortfalls when full coverage cannot be achieved rather than overriding approved absences.
+- Independently validate solver output and block publication when required conditions are not met.
+- Preserve revision history and input snapshots so managers can inspect changes and retain control over publication.
+- Separate persistence from scheduling logic through a repository interface, enabling local in-memory demonstrations and Firebase-backed deployment.
+- Reduce redundant database reads through workspace-scoped TTL caching, filtered repository queries and reuse of input fingerprints. These optimizations require production verification; no measured quota savings are claimed.
 
 ## Architecture
 
@@ -46,6 +66,9 @@ cd backend
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 Copy-Item .env.example .env
+$env:APP_ENV="development"
+$env:REPOSITORY_BACKEND="in_memory"
+$env:CORS_ORIGINS="http://localhost:5173"
 .\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
@@ -55,6 +78,7 @@ Copy-Item .env.example .env
 cd frontend
 npm ci
 Copy-Item .env.example .env
+$env:VITE_API_BASE_URL="http://localhost:8000/api/v1"
 npm run dev
 ```
 
@@ -78,7 +102,7 @@ Open http://localhost:5173. The API health endpoint is http://127.0.0.1:8000/api
 | Backend | `LOG_LEVEL` | `INFO` |
 | Backend | `GROQ_API_KEY` | Optional reserved configuration; not needed by solver |
 
-Never commit credentials. Production backend mode requires Firestore, explicit CORS origins and verified Firebase ID tokens. The current frontend has a token-provider extension point but does not initialize Firebase Authentication; production authentication integration must be completed before enabling production mode. The local demo-session header is not a security boundary and must not be used for real employee data.
+Never commit credentials. Production backend mode requires Firestore, explicit CORS origins and verified Firebase ID tokens. The deployed frontend uses Firebase Authentication with anonymous sign-in and the backend verifies Firebase ID tokens. End-to-end authentication and workspace isolation should be verified in the hosted environment. The local demo-session header is not a security boundary and must not be used for real employee data.
 
 ## Sample dataset and demonstration
 
@@ -125,7 +149,7 @@ Measure solver runtime and memory first, then use sparse eligible tuples, indexe
 
 ### 8. What would you improve with one additional week?
 
-First complete and verify Firebase anonymous authentication and persistent workspace isolation in the deployed application. Then strengthen end-to-end tests for generation, manual edits and publication, improve conflict-resolution explanations and benchmark larger datasets. Add operational monitoring and deployment hardening before using real workforce data.
+First strengthen and verify Firebase authentication, persistent workspace isolation and database quota efficiency in the deployed application. Then strengthen end-to-end tests for generation, manual edits and publication, improve conflict-resolution explanations and benchmark larger datasets. Add operational monitoring and deployment hardening before using real workforce data.
 
 ## Tests
 
@@ -142,11 +166,11 @@ npm test
 npm run build
 ```
 
-The repository contains backend and frontend automated tests. Rerun them in the submission environment; historical benchmark results are not a fresh test run.
+The repository contains backend and frontend automated tests. The latest reported local backend run passed 54 of 55 tests; the remaining failure concerned a Firebase project ID loaded into a development settings test. Firestore-specific integration and the final deployment require separate verification. Historical benchmark results are not a fresh test run.
 
 ## Deployment approach
 
-Frontend: Vercel, root `frontend`, build `npm run build`, output `dist`, SPA rewrite to `/index.html`. Backend: Render, root `backend`, build `pip install -r requirements.txt`, start `uvicorn app.main:app --host 0.0.0.0 --port $PORT`. Configure the frontend API URL with `/api/v1` and backend CORS with the exact frontend origin. Complete Firebase authentication before production deployment; see `docs/firebase-setup.md`. A synthetic in-memory local demo is not a production-secure deployment.
+Frontend: Vercel, root `frontend`, build `npm run build`, output `dist`, SPA rewrite to `/index.html`. Backend: Render, root `backend`, build `pip install -r requirements.txt`, start `uvicorn app.main:app --host 0.0.0.0 --port $PORT`. Configure the frontend API URL with `/api/v1` and backend CORS with the exact frontend origin. Configure Firebase authentication and Firestore credentials for production; see `docs/firebase-setup.md`. The hosted backend is https://rosteriq-backend-auoy.onrender.com (API prefix `/api/v1`). Free-tier cold starts and database quota limits may affect availability. A synthetic in-memory local demo is not a production-secure deployment.
 
 ## Further documentation
 
